@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pomodoro y temporizador</title>
+<style>
+  :root{
+    --ink:#4a3d31;--mute:#9a8a77;--line:#dccfbc;--accent:#7a5c3e;--accfg:#fbf6ee;--soft:#f3ebde;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{--ink:#eadfce;--mute:#a39380;--line:#3a332b;--accent:#c8a67a;--accfg:#241f1a;--soft:#2b2621}
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:transparent;color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+  .wrap{max-width:440px;margin:0 auto;padding:16px 14px 20px;text-align:center}
+  button{font:inherit;color:inherit;cursor:pointer}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  .tabs{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:16px}
+  .tabs button{flex:1;padding:9px 0;border:0;background:transparent;color:var(--mute);font-size:14px}
+  .tabs button.on{background:var(--soft);color:var(--ink);font-weight:600}
+
+  .modes{display:flex;gap:6px;justify-content:center;margin-bottom:6px}
+  .modes button{padding:5px 12px;border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:999px;font-size:13px}
+  .modes button.on{border-color:var(--accent);color:var(--ink)}
+
+  .time{font-family:"Iowan Old Style","Palatino Linotype",Georgia,serif;font-size:68px;font-weight:400;
+    letter-spacing:1px;font-variant-numeric:tabular-nums;margin:8px 0 2px;line-height:1.1}
+  .label{font-size:13px;color:var(--mute);min-height:18px;margin-bottom:12px}
+  .bar{height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin:0 0 18px}
+  .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .4s linear}
+  @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+
+  .ctrl{display:flex;gap:8px;justify-content:center;margin-bottom:10px}
+  .ctrl button{padding:10px 20px;border-radius:10px;border:1px solid var(--line);background:transparent;font-size:14px}
+  .ctrl .main{background:var(--accent);color:var(--accfg);border-color:var(--accent);min-width:118px;font-weight:600}
+
+  .adj{display:flex;gap:6px;justify-content:center;align-items:center}
+  .adj span{font-size:12px;color:var(--mute);margin-right:4px}
+  .adj button{padding:7px 11px;border:1px solid var(--line);background:var(--soft);border-radius:8px;font-size:13px;
+    font-variant-numeric:tabular-nums;min-width:48px}
+
+  .cycles{margin-top:16px;font-size:13px;color:var(--mute)}
+  .dots{display:inline-flex;gap:5px;vertical-align:middle;margin-left:8px}
+  .dots b{width:8px;height:8px;border-radius:50%;border:1px solid var(--mute)}
+  .dots b.f{background:var(--accent);border-color:var(--accent)}
+  .opt{margin-top:12px;font-size:12px;color:var(--mute)}
+  .opt label{cursor:pointer}
+
+  .set{display:flex;gap:10px;justify-content:center;align-items:flex-end;margin-bottom:12px}
+  .set label{font-size:12px;color:var(--mute);display:block;margin-bottom:3px}
+  .set input{width:72px;padding:8px;text-align:center;font-size:20px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink)}
+  .set span{font-size:22px;color:var(--mute);padding-bottom:8px}
+  .pre{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:14px}
+  .pre button{padding:4px 10px;border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:999px;font-size:12px}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tabs" role="tablist">
+    <button id="tP" class="on" role="tab">Pomodoro</button>
+    <button id="tT" role="tab">Temporizador</button>
+  </div>
+
+  <section id="pomo">
+    <div class="modes">
+      <button data-m="work" class="on">Enfoque</button>
+      <button data-m="short">Pausa corta</button>
+      <button data-m="long">Pausa larga</button>
+    </div>
+    <div class="time" id="pTime" aria-live="off">25:00</div>
+    <div class="label" id="pLabel">Enfoque</div>
+    <div class="bar"><i id="pBar"></i></div>
+    <div class="ctrl">
+      <button class="main" id="pGo">Iniciar</button>
+      <button id="pReset">Reiniciar</button>
+      <button id="pSkip">Saltar</button>
+    </div>
+    <div class="adj" id="pAdj">
+      <span>Tiempo</span>
+      <button data-d="-300">−5 min</button>
+      <button data-d="-60">−1 min</button>
+      <button data-d="60">+1 min</button>
+      <button data-d="300">+5 min</button>
+    </div>
+    <div class="cycles">Pomodoros completados: <span id="pCount">0</span><span class="dots" id="pDots"></span></div>
+    <div class="opt"><label><input type="checkbox" id="pAuto" checked> Pasar solo al siguiente tramo</label></div>
+  </section>
+
+  <section id="timer" class="hide">
+    <div class="pre" id="pre">
+      <button data-s="300">5 min</button>
+      <button data-s="600">10 min</button>
+      <button data-s="900">15 min</button>
+      <button data-s="1800">30 min</button>
+      <button data-s="3600">60 min</button>
+    </div>
+    <div class="set" id="tSet">
+      <div><label for="tM">min</label><input id="tM" type="number" min="0" max="999" value="10"></div>
+      <span>:</span>
+      <div><label for="tS">seg</label><input id="tS" type="number" min="0" max="59" value="00"></div>
+    </div>
+    <div class="time hide" id="tTime">10:00</div>
+    <div class="bar"><i id="tBar"></i></div>
+    <div class="ctrl">
+      <button class="main" id="tGo">Iniciar</button>
+      <button id="tReset">Reiniciar</button>
+    </div>
+    <div class="adj" id="tAdj">
+      <span>Tiempo</span>
+      <button data-d="-300">−5 min</button>
+      <button data-d="-60">−1 min</button>
+      <button data-d="60">+1 min</button>
+      <button data-d="300">+5 min</button>
+    </div>
+    <div class="label" id="tLabel" style="margin-top:14px"></div>
+  </section>
+</div>
+
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  function fmt(s){
+    s=Math.max(0,Math.ceil(s));
+    var h=Math.floor(s/3600),m=Math.floor((s%3600)/60),r=s%60;
+    return (h?h+":"+String(m).padStart(2,"0"):String(m).padStart(2,"0"))+":"+String(r).padStart(2,"0");
+  }
+
+  var ac=null;
+  function beep(n){
+    try{
+      ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+      for(var i=0;i<(n||2);i++){
+        var o=ac.createOscillator(),g=ac.createGain();
+        o.type="sine";o.frequency.value=880;o.connect(g);g.connect(ac.destination);
+        var t=ac.currentTime+i*0.35;
+        g.gain.setValueAtTime(0.0001,t);
+        g.gain.exponentialRampToValueAtTime(0.25,t+0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001,t+0.28);
+        o.start(t);o.stop(t+0.3);
+      }
+    }catch(e){}
+  }
+
+  /* Cuenta regresiva basada en reloj real, con ajuste de tiempo */
+  function Clock(onTick,onDone){
+    var end=0,left=0,run=false,id=null,total=0;
+    function tick(){
+      left=(end-Date.now())/1000;
+      if(left<=0){left=0;stop();onTick(0,total);onDone();return;}
+      onTick(left,total);
+    }
+    function stop(){run=false;if(id){clearInterval(id);id=null;}}
+    return {
+      set:function(sec){stop();total=sec;left=sec;onTick(left,total);},
+      start:function(){if(run||left<=0)return;run=true;end=Date.now()+left*1000;id=setInterval(tick,250);tick();},
+      pause:function(){if(!run)return;left=(end-Date.now())/1000;stop();onTick(left,total);},
+      adjust:function(d){
+        if(run){end+=d*1000;total=Math.max(total+d,1);tick();}
+        else{left=Math.max(0,left+d);total=Math.max(total+d,left,1);onTick(left,total);}
+      },
+      running:function(){return run;}
+    };
+  }
+
+  /* Pestañas */
+  $("tP").onclick=function(){
+    $("tP").classList.add("on");$("tT").classList.remove("on");
+    $("pomo").classList.remove("hide");$("timer").classList.add("hide");
+  };
+  $("tT").onclick=function(){
+    $("tT").classList.add("on");$("tP").classList.remove("on");
+    $("timer").classList.remove("hide");$("pomo").classList.add("hide");
+  };
+
+  /* ---------- Pomodoro ---------- */
+  var D={work:25*60,short:5*60,long:15*60},L={work:"Enfoque",short:"Pausa corta",long:"Pausa larga"};
+  var mode="work",done=0,pStarted=false;
+
+  function pLabelBtn(){$("pGo").textContent=pc.running()?"Pausar":(pStarted?"Reanudar":"Iniciar");}
+  function renderDots(){
+    $("pCount").textContent=done;
+    var c=done%4,h="";
+    for(var i=0;i<4;i++)h+='<b class="'+((c>i||(done>0&&c===0))?'f':'')+'"></b>';
+    $("pDots").innerHTML=h;
+  }
+  function setMode(m){
+    mode=m;
+    var bs=document.querySelectorAll(".modes button");
+    for(var i=0;i<bs.length;i++)bs[i].classList.toggle("on",bs[i].getAttribute("data-m")===m);
+    $("pLabel").textContent=L[m];
+  }
+  var pc=Clock(function(l,t){
+    $("pTime").textContent=fmt(l);
+    $("pBar").style.width=(t?(100*(1-l/t)):0)+"%";
+    document.title=fmt(l)+" · "+L[mode];
+  },function(){
+    beep(3);
+    if(mode==="work"){done++;renderDots();next(done%4===0?"long":"short");}
+    else next("work");
+    pStarted=false;
+    if($("pAuto").checked){pc.start();pStarted=true;}
+    pLabelBtn();
+  });
+  function next(m){setMode(m);pc.set(D[m]);}
+
+  var mb=document.querySelectorAll(".modes button");
+  for(var i=0;i<mb.length;i++)mb[i].onclick=function(){
+    next(this.getAttribute("data-m"));pStarted=false;pLabelBtn();
+  };
+  $("pGo").onclick=function(){
+    if(pc.running()){pc.pause();}
+    else{pc.start();pStarted=true;}
+    pLabelBtn();
+  };
+  $("pReset").onclick=function(){
+    pc.set(D[mode]);pStarted=false;pLabelBtn();document.title="Pomodoro y temporizador";
+  };
+  $("pSkip").onclick=function(){
+    var wasRun=pc.running();
+    if(mode==="work"){done++;renderDots();next(done%4===0?"long":"short");}
+    else next("work");
+    pStarted=false;
+    if(wasRun){pc.start();pStarted=true;}
+    pLabelBtn();
+  };
+  var pa=document.querySelectorAll("#pAdj button");
+  for(var a=0;a<pa.length;a++)pa[a].onclick=function(){
+    pc.adjust(parseInt(this.getAttribute("data-d"),10));
+  };
+  next("work");renderDots();pLabelBtn();
+
+  /* ---------- Temporizador ---------- */
+  var started=false;
+  function tLabelBtn(){$("tGo").textContent=tc.running()?"Pausar":(started?"Reanudar":"Iniciar");}
+  function showSet(v){
+    $("tSet").classList.toggle("hide",!v);
+    $("pre").classList.toggle("hide",!v);
+    $("tTime").classList.toggle("hide",v);
+  }
+  function readSecs(){
+    var m=parseInt($("tM").value,10)||0,s=parseInt($("tS").value,10)||0;
+    return Math.max(0,m*60+s);
+  }
+  function writeSecs(s){
+    s=Math.max(0,s);
+    $("tM").value=Math.floor(s/60);
+    $("tS").value=String(s%60).padStart(2,"0");
+  }
+  var tc=Clock(function(l,t){
+    $("tTime").textContent=fmt(l);
+    $("tBar").style.width=(t?(100*(1-l/t)):0)+"%";
+  },function(){
+    beep(4);
+    $("tLabel").textContent="Tiempo cumplido";
+    started=false;showSet(true);tLabelBtn();
+  });
+  var pb=document.querySelectorAll("#pre button");
+  for(var j=0;j<pb.length;j++)pb[j].onclick=function(){
+    writeSecs(parseInt(this.getAttribute("data-s"),10));
+  };
+  $("tGo").onclick=function(){
+    if(tc.running()){tc.pause();tLabelBtn();return;}
+    if(!started){
+      var s=readSecs();
+      if(s<=0){$("tLabel").textContent="Define un tiempo mayor a cero";return;}
+      tc.set(s);started=true;showSet(false);$("tLabel").textContent="";
+    }
+    tc.start();tLabelBtn();
+  };
+  $("tReset").onclick=function(){
+    tc.pause();started=false;$("tLabel").textContent="";
+    $("tBar").style.width="0%";showSet(true);tLabelBtn();
+  };
+  var ta=document.querySelectorAll("#tAdj button");
+  for(var b=0;b<ta.length;b++)ta[b].onclick=function(){
+    var d=parseInt(this.getAttribute("data-d"),10);
+    if(!started){writeSecs(readSecs()+d);}   /* antes de iniciar, ajusta el valor elegido */
+    else{tc.adjust(d);}                       /* en curso o en pausa, ajusta el tiempo restante */
+  };
+  tLabelBtn();
+})();
+</script>
+</body>
+</html>
